@@ -8,27 +8,60 @@
 finds opportunities, tries to kill the weak ones, ranks the survivors by value-per-effort,
 drafts the good ones into requirements, and waits for your approval before anything ships.
 
-```bash
-# Install the skills (Claude Code)
-/plugin marketplace add dkedar7/pm-system
+Install the CLI, in your terminal:
 
-# Install the CLI (the human-first surface)
-uv tool install ./pmkit        # or: pip install ./pmkit
+```bash
+uv tool install pmkit          # or: pip install pmkit
+```
+
+Install the skills, inside Claude Code:
+
+```
+/plugin marketplace add dkedar7/pm-system
+/plugin install pm-system@pm-system
 ```
 
 ## 30-second demo
 
+No keys and no Claude Code needed for this part:
+
 ```bash
 pmkit discover langchain-ai/langchain      # ingest signals → candidate opportunities
-/pm-run langchain-ai/langchain             # discover → kill-test → rank (stops at the gate)
-pmkit backlog list --status survived --sort score
-pmkit backlog show 7                       # scores, provenance, category
-pmkit backlog approve 7                    # the hard human gate → delegates to implementation
+pmkit backlog list                         # what it found
+pmkit backlog show 1                       # the problem, and links to where it was reported
 ```
 
-Zero config to start: GitHub, Hacker News, and web search work immediately. X, Reddit, and
-the scraper sources unlock when you add keys — every source is optional and the engine
-degrades gracefully to what it can reach.
+## The full funnel
+
+Inside Claude Code, this stress-tests and ranks up to 10 candidates per run, using at least
+four agents for each, and stops at the gate:
+
+```
+/pm-system:pm-run langchain-ai/langchain
+```
+
+Then pick a survivor. Use an ID from the list in place of `<id>`:
+
+```bash
+pmkit backlog list --status survived --sort score
+pmkit backlog show <id>                    # scores, verdicts, sources
+```
+
+```
+/pm-system:pm-spec <id>                    # in Claude Code: draft the requirements
+```
+
+```bash
+pmkit backlog approve <id>                 # the human gate; only a drafted item can pass
+```
+
+Once approved, ask `/pm-system:pm-run` to delegate approved opportunities.
+
+Your backlog lives in `~/.pmkit/backlog.db`. Set `PMKIT_DB_PATH`, or pass `--db`, to use another file.
+
+GitHub and Hacker News work without keys. Set `GITHUB_TOKEN` for higher rate limits,
+`BRAVE_API_KEY` for web search and `X_BEARER_TOKEN` for X. Reddit is tried without a key and
+often refuses. A source that can't be reached is skipped and named in the output.
 
 ## How it works
 

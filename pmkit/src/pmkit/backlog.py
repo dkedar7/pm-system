@@ -16,6 +16,7 @@ layered on top of this contract — the contract itself never lets unapproved wo
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -80,6 +81,27 @@ def make_dedup_key(target: str, problem: str, max_words: int = 12) -> str:
     words = norm.split()[:max_words]
     slug = "-".join(words)
     return f"{(target or '').strip().lower()}::{slug}"
+
+
+def candidate_key(target: str, title: str, problem: str, max_words: int = 12) -> str:
+    """Exact-match key for one report: the *whole* problem, or the title if there is none.
+
+    A 12-word prefix alone is not identity: issue forms open every report with the same
+    checklist, so unrelated issues would share it. Longer text gets a digest of all of it;
+    text within ``max_words`` keeps the plain :func:`make_dedup_key` form.
+    """
+    for text in (problem, title):
+        words = re.sub(r"[\W_]+", " ", (text or "").lower()).split()
+        if words:
+            break
+    else:
+        return make_dedup_key(target, "")
+    key = make_dedup_key(target, text, max_words)
+    # Non-Latin text loses words in the ASCII slug, so it needs the digest at any length.
+    if len(words) > max_words or not all(w.isascii() for w in words):
+        digest = hashlib.sha256(" ".join(words).encode("utf-8")).hexdigest()[:12]
+        key = f"{key}-{digest}"
+    return key
 
 
 def _now() -> str:
@@ -153,7 +175,7 @@ class Backlog:
         """Insert a new candidate (status ``new``). If an item with the same
         (target, dedup_key) already exists, attach the new sources to it instead
         and return its id — this is the exact-match arm of dedup (R10)."""
-        key = dedup_key or make_dedup_key(target, problem)
+        key = dedup_key or candidate_key(target, title, problem)
         existing = self.find_existing(target, key)
         if existing is not None:
             self.attach_evidence(existing["id"], sources or [])
@@ -198,12 +220,19 @@ class Backlog:
         status: Optional[str] = None,
         sort: str = "created",
         limit: Optional[int] = None,
+        target: Optional[str] = None,
     ) -> list[dict]:
         sql = "SELECT * FROM opportunities"
         params: list[Any] = []
+        where = []
         if status:
-            sql += " WHERE status = ?"
+            where.append("status = ?")
             params.append(status)
+        if target:
+            where.append("target = ?")
+            params.append(target)
+        if where:
+            sql += " WHERE " + " AND ".join(where)
         if sort == "score":
             sql += " ORDER BY rice IS NULL, rice DESC, id ASC"
         else:

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -51,6 +52,55 @@ def candidate(title: str, problem: str, source_type: str, url: str,
         "engagement": int(engagement or 0),
         "source": {"type": source_type, "url": url, "created_at": created_at},
     }
+
+
+_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+_CHECKBOX_RE = re.compile(r"^\s*[-*+]\s+\[[ xX]\]")
+_HEADING_RE = re.compile(r"^#{1,6}\s")
+_FENCE_RE = re.compile(r"^\s*(```|~~~)")
+_MAX_CODE_LINES = 8
+
+
+def clean_body(text: str) -> str:
+    """Drop issue-form boilerplate so the stored problem is what the reporter wrote.
+
+    Removes HTML comments, checklist lines and headings left with nothing under them, and
+    shortens long code blocks, which otherwise use up the 1000 characters we keep.
+    """
+    out: list[str] = []
+    fence: Optional[str] = None
+    code: list[str] = []
+    for line in _COMMENT_RE.sub("", text or "").splitlines():
+        mark = _FENCE_RE.match(line)
+        if fence is not None:
+            code.append(line)
+            if mark and mark.group(1) == fence:
+                if len(code) > _MAX_CODE_LINES + 2:
+                    code = code[: _MAX_CODE_LINES + 1] + ["...", code[-1]]
+                out += code
+                fence, code = None, []
+            continue
+        if mark:
+            fence, code = mark.group(1), [line]
+            continue
+        if _CHECKBOX_RE.match(line):
+            continue
+        if _HEADING_RE.match(line):
+            _drop_empty_heading(out)
+        out.append(line)
+    out += code  # an unclosed fence is kept as written
+    if fence is None:
+        _drop_empty_heading(out)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
+def _drop_empty_heading(lines: list[str]) -> None:
+    """Remove a trailing heading that has only blank lines after it."""
+    end = len(lines)
+    while end and not lines[end - 1].strip():
+        end -= 1
+    if end and _HEADING_RE.match(lines[end - 1]):
+        del lines[end - 1:]
 
 
 def http_get_json(url: str, headers: Optional[dict] = None, timeout: float = 15.0):

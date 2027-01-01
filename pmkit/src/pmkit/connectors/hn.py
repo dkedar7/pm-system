@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import html
+import re
 import urllib.parse
 
 from .base import Config, candidate, http_get_json
@@ -21,6 +23,11 @@ class HNConnector:
         return parse_hn(data, query)
 
 
+def _plain(text: str | None) -> str:
+    """HN story text is HTML; keep the words."""
+    return html.unescape(re.sub(r"<[^>]+>", " ", text or "")).strip()
+
+
 def parse_hn(data: dict, query: str) -> list[dict]:
     out: list[dict] = []
     for hit in (data or {}).get("hits", []):
@@ -32,7 +39,7 @@ def parse_hn(data: dict, query: str) -> list[dict]:
         out.append(
             candidate(
                 title=title,
-                problem=f"Discussed on Hacker News re: {query}",
+                problem=_plain(hit.get("story_text")),  # link posts have only a title,
                 source_type="hn",
                 url=url,
                 engagement=int(hit.get("points", 0)) + int(hit.get("num_comments", 0)),

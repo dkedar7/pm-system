@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from typing import Optional
 
-from .backlog import Backlog, make_dedup_key
+from .backlog import Backlog, candidate_key
 from .connectors import get_connectors
 from .connectors.base import Config, ConnectorError
-from .dedup import DEFAULT_THRESHOLD, find_near_duplicate
+from .dedup import DEFAULT_THRESHOLD, find_near_duplicate, find_same_source
 
 
 def run_discovery(
@@ -58,11 +58,14 @@ def run_discovery(
         for cand in cands:
             summary["fetched"] += 1
             low_conf = cand["engagement"] < cfg.min_engagement or not cand["source"].get("url")
-            # Match exact-key first (the same dedup add_candidate would do internally), then
+            # Match the same source URL first (a re-run), then the exact key (the same dedup
+            # add_candidate would do internally), then
             # near-duplicate — so a candidate that add_candidate would merge is counted as
             # 'merged', not 'new' (fixes the new-count overcount).
-            key = make_dedup_key(target, cand["problem"])
-            dup = backlog.find_existing(target, key) or find_near_duplicate(cand, current, near_threshold)
+            key = candidate_key(target, cand["title"], cand["problem"])
+            dup = (find_same_source(cand, current)
+                   or backlog.find_existing(target, key)
+                   or find_near_duplicate(cand, current, near_threshold))
             if dup is not None:
                 backlog.attach_evidence(dup["id"], [cand["source"]])
                 summary["merged"] += 1
@@ -78,6 +81,7 @@ def run_discovery(
             if low_conf:
                 summary["low_confidence"] += 1
             # Make this candidate visible to later ones in the same run.
-            current.append({"id": opp_id, "title": cand["title"], "problem": cand["problem"]})
+            current.append({"id": opp_id, "title": cand["title"],
+                            "problem": cand["problem"], "sources": [cand["source"]]})
 
     return summary

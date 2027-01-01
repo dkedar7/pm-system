@@ -159,3 +159,11 @@ def test_make_dedup_key_stable():
     k1 = make_dedup_key("O/R", "The Client Has No Retry!")
     k2 = make_dedup_key("o/r", "the client has no retry")
     assert k1 == k2
+
+
+def test_list_filters_by_target_and_status(bl):
+    a = bl.add_candidate("o/a", "A", "first problem")
+    b = bl.add_candidate("o/b", "B", "second problem")
+    bl.record_killtest(b, [], survived=True)
+    assert [i["id"] for i in bl.list(target="o/a")] == [a]
+    assert bl.list(target="o/b", status="new") == []

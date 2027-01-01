@@ -16,7 +16,9 @@ Use `--db <path>` on `pmkit` calls if the operator points at a non-default backl
 ## Stage 1 — Run the funnel (discover → stress-test → rank)
 
 Run the deterministic orchestration in `workflows/pm-funnel.js` via the harness Workflow
-tool, passing the target. It performs:
+tool, passing the target (or `{ target, max }`). One run stress-tests at most `max`
+candidates (default 10), because each costs at least four agents; the rest stay `new` for the
+next run. Report how many are waiting. Needs pmkit 0.1.2 or later. It performs:
 
 1. **Discover** — `pmkit discover <target>` ingests + dedups signals into `new` candidates.
 2. **Kill-test** — for each `new` candidate, fan out the four `pm-killtest-*` agents

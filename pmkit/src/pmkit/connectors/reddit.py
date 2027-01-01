@@ -32,7 +32,7 @@ def parse_reddit(data: dict, query: str) -> list[dict]:
         out.append(
             candidate(
                 title=title,
-                problem=(d.get("selftext") or f"Reddit discussion re: {query}")[:1000],
+                problem=d.get("selftext") or "",  # link posts have only a title,
                 source_type="reddit",
                 url=f"https://www.reddit.com{permalink}" if permalink else d.get("url", ""),
                 engagement=int(d.get("score", 0)) + int(d.get("num_comments", 0)),

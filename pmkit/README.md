@@ -1,11 +1,11 @@
 # pmkit
 
-The human-first CLI for [pm-system](../README.md). Deterministic work — fetching signals,
+The human-first CLI for [pm-system](https://github.com/dkedar7/pm-system). Deterministic work — fetching signals,
 backlog CRUD, dedup, and RICE math — lives here so a person can run it directly and an agent
 can call the exact same surface.
 
 ```bash
-uv tool install .        # or: pip install .
+uv tool install pmkit    # or: pip install pmkit
 pmkit --help
 ```
 

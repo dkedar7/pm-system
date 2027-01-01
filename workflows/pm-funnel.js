@@ -64,6 +64,9 @@ const AXES = [
 // `pmkit backlog killtest --decide`): already-solved is dispositive, else majority (>=3/4).
 
 const target = typeof args === 'string' ? args : (args && args.target) || ''
+// Each candidate costs four kill-test agents plus persist/rerank, so one run takes a
+// bounded batch. The rest stay 'new' and the next run picks them up.
+const maxCandidates = (args && Number(args.max)) || 10
 if (!target) {
   log('pm-funnel: no target provided')
   return { error: 'no target' }
@@ -73,13 +76,15 @@ if (!target) {
 phase('Discover')
 const disc = await agent(
   `Run the shell command \`pmkit discover ${target} --json\`, then ` +
-    `\`pmkit backlog list --status new --json\`. Return the discover summary ` +
-    `(fetched, new, merged) and new_ids = the ids of every candidate now in status 'new'.`,
+    `\`pmkit backlog list --target ${target} --status new --sort created --json\`. Return the ` +
+    `discover summary (fetched, new, merged) and new_ids = the id of every listed item, in order.`,
   { label: `discover:${target}`, phase: 'Discover', schema: DISCOVERED }
 )
 
-const newIds = (disc && disc.new_ids) || []
-log(`discovered ${newIds.length} new candidate(s) for ${target}`)
+const allNew = (disc && disc.new_ids) || []
+const newIds = allNew.slice(0, maxCandidates)
+const waiting = allNew.length - newIds.length
+log(`${allNew.length} new candidate(s) for ${target}; testing ${newIds.length}, ${waiting} left for the next run`)
 if (newIds.length === 0) {
   return { target, candidates: 0, message: 'nothing new' }
 }
@@ -147,4 +152,4 @@ const results = await pipeline(
 
 const survivors = results.filter((r) => r && r.scored).length
 log(`funnel complete: ${survivors} scored survivor(s); halting at the human gate`)
-return { target, candidates: newIds.length, survivors, results }
+return { target, candidates: newIds.length, waiting, survivors, results }

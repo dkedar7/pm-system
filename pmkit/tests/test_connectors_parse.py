@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pmkit.connectors.base import clean_body
 from pmkit.connectors.changelog import parse_releases
 from pmkit.connectors.github import parse_issues
 from pmkit.connectors.hn import parse_hn
@@ -66,3 +67,30 @@ def test_parse_releases():
              "body": "notes", "html_url": "http://r"}]
     rel = parse_releases(data)
     assert rel[0]["tag"] == "v1.0" and rel[0]["name"] == "v1"
+
+
+def test_clean_body_keeps_the_report_and_drops_the_form():
+    body = (
+        "<!-- please fill\nthis in -->\n### Checked other resources\n\n- [x] I searched\n- [ ] I asked\n\n"
+        "### Example Code\n\n```python\n# a comment, not a heading\n"
+        + "".join(f"line{i}\n" for i in range(40))
+        + "```\n\n### Description\n\nIt breaks.\n- a normal bullet\n\n### Extra\n"
+    )
+    out = clean_body(body)
+    for gone in ("please fill", "Checked other", "I searched", "I asked", "line30", "### Extra"):
+        assert gone not in out
+    for kept in ("# a comment, not a heading", "line0", "### Description", "It breaks.", "- a normal bullet"):
+        assert kept in out
+
+
+def test_clean_body_handles_empty_and_unclosed_fence():
+    assert clean_body(None) == ""
+    assert clean_body("text\n```\n# code") == "text\n```\n# code"
+
+
+def test_link_posts_have_no_placeholder_problem():
+    hn = parse_hn({"hits": [{"title": "A", "objectID": "1"},
+                            {"title": "B", "objectID": "2", "story_text": "<p>It&#x27;s slow"}]}, "q")
+    assert [c["problem"] for c in hn] == ["", "It's slow"]
+    rd = parse_reddit({"data": {"children": [{"data": {"title": "T", "permalink": "/r/x/1"}}]}}, "q")
+    assert rd[0]["problem"] == ""

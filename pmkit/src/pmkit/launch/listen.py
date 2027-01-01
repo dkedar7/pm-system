@@ -12,10 +12,10 @@ from __future__ import annotations
 
 from typing import Optional
 
-from ..backlog import Backlog, make_dedup_key
+from ..backlog import Backlog, candidate_key
 from ..connectors import get_connectors
 from ..connectors.base import Config, ConnectorError
-from ..dedup import DEFAULT_THRESHOLD, find_near_duplicate
+from ..dedup import DEFAULT_THRESHOLD, find_near_duplicate, find_same_source
 
 SOURCE_TAG = "launch-feedback"
 
@@ -66,8 +66,9 @@ def run_listen(
             # Retag provenance as launch-feedback, preserving the origin connector.
             source = {**cand["source"], "type": SOURCE_TAG,
                       "origin": cand["source"].get("type")}
-            key = make_dedup_key(target, cand["problem"])
-            dup = (backlog.find_existing(target, key)
+            key = candidate_key(target, cand["title"], cand["problem"])
+            dup = (find_same_source(cand, current)
+                   or backlog.find_existing(target, key)
                    or find_near_duplicate(cand, current, near_threshold))
             if dup is not None:
                 backlog.attach_evidence(dup["id"], [source])
@@ -83,6 +84,7 @@ def run_listen(
             summary["new"] += 1
             if low_conf:
                 summary["low_confidence"] += 1
-            current.append({"id": opp_id, "title": cand["title"], "problem": cand["problem"]})
+            current.append({"id": opp_id, "title": cand["title"],
+                            "problem": cand["problem"], "sources": [source]})
 
     return summary

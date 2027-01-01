@@ -1,6 +1,6 @@
 {
   "name": "pm-system",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "An autonomous product-manager funnel: discover OSS opportunities, adversarially stress-test and rerank them, draft requirements, and gate-delegate to implementation.",
   "author": {
     "name": "Kedar Dabhadkar",

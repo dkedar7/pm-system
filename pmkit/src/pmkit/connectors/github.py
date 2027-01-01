@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .base import Config, ConnectorError, candidate, http_get_json
+from .base import Config, ConnectorError, candidate, clean_body, http_get_json
 
 
 class GitHubConnector:
@@ -39,7 +39,7 @@ def parse_issues(data: list, target: str) -> list[dict]:
         out.append(
             candidate(
                 title=it.get("title", ""),
-                problem=(it.get("body") or "")[:1000],
+                problem=clean_body(it.get("body") or ""),
                 source_type="github",
                 url=it.get("html_url", ""),
                 engagement=engagement,

@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "PM-as-a-System — opportunity discovery, stress-testing, and gated delegation for Claude Code.",
-    "version": "0.1.0"
+    "version": "0.1.1"
   },
   "plugins": [
     {
@@ -23,7 +23,7 @@
         "agentic",
         "workflow-automation"
       ],
-      "source": "."
+      "source": "./"
     }
   ]
 }

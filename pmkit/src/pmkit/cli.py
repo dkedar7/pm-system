@@ -2,7 +2,7 @@
 
 Usage::
 
-    pmkit backlog list [--status S] [--sort score|created] [--limit N]
+    pmkit backlog list [--status S] [--target T] [--sort score|created] [--limit N]
     pmkit backlog show <id>
     pmkit backlog add --target T --title ... --problem ... [--source URL ...]
     pmkit backlog promote <id>
@@ -44,7 +44,7 @@ def _truncate(text: str, width: int) -> str:
 # --------------------------------------------------------------------- backlog
 def cmd_backlog_list(args: argparse.Namespace) -> int:
     with _open(args) as bl:
-        items = bl.list(status=args.status, sort=args.sort, limit=args.limit)
+        items = bl.list(status=args.status, sort=args.sort, limit=args.limit, target=args.target)
     if getattr(args, "json", False):
         print(json.dumps(items, indent=2, default=str))
         return 0
@@ -525,6 +525,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_list = bsub.add_parser("list", parents=[common], help="list opportunities")
     p_list.add_argument("--status", choices=[
         "new", "survived", "pruned", "specced", "approved", "delegated", "shipped"])
+    p_list.add_argument("--target", help="only this target, e.g. owner/repo")
     p_list.add_argument("--sort", choices=["score", "created"], default="score")
     p_list.add_argument("--limit", type=int)
     p_list.set_defaults(func=cmd_backlog_list)

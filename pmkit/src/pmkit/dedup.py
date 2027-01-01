@@ -22,6 +22,10 @@ _STOP = {
 
 DEFAULT_THRESHOLD = 0.6
 
+# Bodies from one issue form look alike whatever they report, so the titles must also
+# overlap before two candidates count as the same problem.
+MIN_TITLE_SIMILARITY = 0.25
+
 
 def token_set(text: str) -> set[str]:
     return {t for t in _TOKEN_RE.findall((text or "").lower()) if t not in _STOP and len(t) > 2}
@@ -54,11 +58,30 @@ def find_near_duplicate(
     ``cand`` and each ``existing`` item are dicts with 'title' and 'problem'.
     """
     cand_text = _candidate_text(cand)
+    cand_title = cand.get("title", "")
     best: Optional[dict] = None
     best_score = threshold
     for item in existing:
+        if similarity(cand_title, item.get("title", "")) < MIN_TITLE_SIMILARITY:
+            continue
         score = similarity(cand_text, _candidate_text(item))
         if score >= best_score:
             best = item
             best_score = score
     return best
+
+
+def find_same_source(cand: dict, existing: list[dict]) -> Optional[dict]:
+    """Return the item that was created from this candidate's URL, or None.
+
+    Only an item's first source counts. Later ones are attached evidence, and treating
+    those as identity would keep a wrongly merged signal stuck to the wrong item.
+    """
+    url = (cand.get("source") or {}).get("url")
+    if not url:
+        return None
+    for item in existing:
+        sources = item.get("sources") or []
+        if sources and sources[0].get("url") == url:
+            return item
+    return None
